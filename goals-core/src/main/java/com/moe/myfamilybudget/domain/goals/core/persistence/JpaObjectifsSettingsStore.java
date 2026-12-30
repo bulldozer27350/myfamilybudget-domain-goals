@@ -2,6 +2,9 @@ package com.moe.myfamilybudget.domain.goals.core.persistence;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
+
+import com.moe.myfamilybudget.infra.jpa.workspace.WorkspaceContext;
 
 import org.springframework.stereotype.Component;
 
@@ -25,18 +28,23 @@ public class JpaObjectifsSettingsStore implements ObjectifsSettingsStore {
 
     @Override
     public Optional<ObjectifsParameters> load() {
-        return repository.findById(SETTINGS_ID)
+        UUID workspaceId = WorkspaceContext.requireCurrentWorkspaceId();
+        return repository.findByWorkspaceId(workspaceId)
                 .map(e -> new ObjectifsParameters(e.getSecureHorizonMonths(), e.getLiquidHorizonMonths()));
     }
 
     @Override
     public void save(ObjectifsParameters parameters) {
-        repository.save(new ObjectifsSettingsEntity(
-                SETTINGS_ID, parameters.secureHorizonMonths(), parameters.liquidHorizonMonths(), Instant.now()));
+        UUID workspaceId = WorkspaceContext.requireCurrentWorkspaceId();
+        ObjectifsSettingsEntity entity = new ObjectifsSettingsEntity(
+                workspaceId.toString(), parameters.secureHorizonMonths(), parameters.liquidHorizonMonths(), Instant.now());
+        entity.setWorkspaceId(workspaceId);
+        repository.save(entity);
     }
 
     @Override
     public void clear() {
-        repository.deleteById(SETTINGS_ID);
+        UUID workspaceId = WorkspaceContext.requireCurrentWorkspaceId();
+        repository.deleteByWorkspaceId(workspaceId);
     }
 }
