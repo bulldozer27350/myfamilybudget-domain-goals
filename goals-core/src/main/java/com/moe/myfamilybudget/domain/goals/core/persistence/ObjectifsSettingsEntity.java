@@ -2,10 +2,12 @@ package com.moe.myfamilybudget.domain.goals.core.persistence;
 
 import java.time.Instant;
 
+import com.moe.myfamilybudget.infra.jpa.workspace.WorkspaceScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 /**
  * Paramètres du domaine Objectifs (RF-700) : seuils de bascule liquide/illiquide, une seule ligne.
@@ -13,8 +15,11 @@ import jakarta.persistence.Table;
  * table {@code settings}.
  */
 @Entity
-@Table(name = "objectifs_settings")
-public class ObjectifsSettingsEntity {
+@Table(
+        name = "objectifs_settings",
+        uniqueConstraints = @UniqueConstraint(name = "uq_objectifs_settings_workspace", columnNames = {"workspace_id"})
+)
+public class ObjectifsSettingsEntity extends WorkspaceScopedEntity {
 
     @Id
     @Column(name = "id", length = 64)

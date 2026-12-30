@@ -19,6 +19,7 @@ import com.moe.myfamilybudget.domain.goals.model.ObjectifModel;
 import com.moe.myfamilybudget.domain.goals.port.GoalReader;
 import com.moe.myfamilybudget.domain.goals.port.GoalSnapshotWriter;
 import com.moe.myfamilybudget.domain.goals.port.GoalWriter;
+import com.moe.myfamilybudget.infra.jpa.workspace.WorkspaceContext;
 
 /**
  * Adaptateur JPA du silo Objectifs (SILO-212, lot B1) : implemente {@link GoalReader}, {@link GoalWriter} et
@@ -55,7 +56,8 @@ public class JpaGoalStore implements GoalReader, GoalWriter, GoalSnapshotWriter 
 
     @Override
     public List<ObjectifModel> getGoals() {
-        return GoalEntityMapper.toModels(goalRepository.findAllByOrderByPositionAsc());
+        UUID workspaceId = WorkspaceContext.requireCurrentWorkspaceId();
+        return GoalEntityMapper.toModels(goalRepository.findAllByWorkspaceIdOrderByPositionAsc(workspaceId));
     }
 
     @Override
@@ -127,7 +129,8 @@ public class JpaGoalStore implements GoalReader, GoalWriter, GoalSnapshotWriter 
      * aucune API : il n'est pas copie dans les tables (avertissement journalise).
      */
     private void rewrite(List<ObjectifModel> goals) {
-        goalRepository.deleteAll();
+        UUID workspaceId = WorkspaceContext.requireCurrentWorkspaceId();
+        goalRepository.deleteAllByWorkspaceId(workspaceId);
         goalRepository.flush();
         if (goals.isEmpty()) {
             return;
@@ -139,7 +142,16 @@ public class JpaGoalStore implements GoalReader, GoalWriter, GoalSnapshotWriter 
             LOG.warn("{} objectif(s) sans identifiant ignore(s) lors de l'ecriture des tables Objectifs",
                     goals.size() - identified.size());
         }
-        goalRepository.saveAll(GoalEntityMapper.toEntities(identified));
+        List<GoalEntity> entities = GoalEntityMapper.toEntities(identified);
+        for (GoalEntity entity : entities) {
+            entity.setWorkspaceId(workspaceId);
+            if (entity.getAllocations() != null) {
+                for (GoalAllocationEntity allocation : entity.getAllocations()) {
+                    allocation.setWorkspaceId(workspaceId);
+                }
+            }
+        }
+        goalRepository.saveAll(entities);
     }
 
     private void publishMutated(String mutationKind) {

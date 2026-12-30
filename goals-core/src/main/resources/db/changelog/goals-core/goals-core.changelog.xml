@@ -61,4 +61,62 @@
         <addForeignKeyConstraint baseColumnNames="goal_id" baseTableName="goal_allocation" constraintName="fk9x7x326ei2bs456m3dls4hmnn" deferrable="false" initiallyDeferred="false" onDelete="NO ACTION" onUpdate="NO ACTION" referencedColumnNames="id" referencedTableName="goal" validate="true"/>
     </changeSet>
 
+    <!--
+        EPIC-08 (DATA-001 à DATA-004) : isolation par Workspace et RLS PostgreSQL.
+    -->
+    <changeSet id="goals-core-5-workspace-columns" author="epic-08">
+        <addColumn tableName="goal">
+            <column name="workspace_id" type="UUID" defaultValue="00000000-0000-0000-0000-000000000001">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="goal_allocation">
+            <column name="workspace_id" type="UUID" defaultValue="00000000-0000-0000-0000-000000000001">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="objectifs_settings">
+            <column name="workspace_id" type="UUID" defaultValue="00000000-0000-0000-0000-000000000001">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addUniqueConstraint
+                tableName="objectifs_settings"
+                columnNames="workspace_id"
+                constraintName="uq_objectifs_settings_workspace"/>
+    </changeSet>
+
+    <changeSet id="goals-core-6-workspace-rls-pg" author="epic-08" dbms="postgresql">
+        <sql>
+            ALTER TABLE goal ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE goal FORCE ROW LEVEL SECURITY;
+            CREATE POLICY goal_workspace_isolation ON goal
+                USING (workspace_id = current_setting('app.workspace_id', true)::uuid)
+                WITH CHECK (workspace_id = current_setting('app.workspace_id', true)::uuid);
+
+            ALTER TABLE goal_allocation ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE goal_allocation FORCE ROW LEVEL SECURITY;
+            CREATE POLICY goal_allocation_workspace_isolation ON goal_allocation
+                USING (workspace_id = current_setting('app.workspace_id', true)::uuid)
+                WITH CHECK (workspace_id = current_setting('app.workspace_id', true)::uuid);
+
+            ALTER TABLE objectifs_settings ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE objectifs_settings FORCE ROW LEVEL SECURITY;
+            CREATE POLICY objectifs_settings_workspace_isolation ON objectifs_settings
+                USING (workspace_id = current_setting('app.workspace_id', true)::uuid)
+                WITH CHECK (workspace_id = current_setting('app.workspace_id', true)::uuid);
+        </sql>
+        <rollback>
+            DROP POLICY IF EXISTS objectifs_settings_workspace_isolation ON objectifs_settings;
+            ALTER TABLE objectifs_settings NO FORCE ROW LEVEL SECURITY;
+            ALTER TABLE objectifs_settings DISABLE ROW LEVEL SECURITY;
+            DROP POLICY IF EXISTS goal_allocation_workspace_isolation ON goal_allocation;
+            ALTER TABLE goal_allocation NO FORCE ROW LEVEL SECURITY;
+            ALTER TABLE goal_allocation DISABLE ROW LEVEL SECURITY;
+            DROP POLICY IF EXISTS goal_workspace_isolation ON goal;
+            ALTER TABLE goal NO FORCE ROW LEVEL SECURITY;
+            ALTER TABLE goal DISABLE ROW LEVEL SECURITY;
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>
